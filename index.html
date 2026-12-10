@@ -1509,7 +1509,7 @@ body.staged .dev-btn { bottom: 62px; }
       <div class="controls">
         <button class="ghost" id="btnHome">返回</button>
         <label class="switch" title="显示我当前的胜率估算">
-          <input type="checkbox" id="chkEquity" /> <span>胜率提示</span>
+          <input type="checkbox" id="chkEquity" checked /> <span>胜率提示</span>
         </label>
         <button class="ghost" id="btnStats">战绩</button>
         <button class="ghost skill-btn" id="btnSkill">技能</button>
@@ -3386,7 +3386,7 @@ body.staged .dev-btn { bottom: 62px; }
     turnToken: 0,
     autoTimer: null,
     started: false,
-    showEquity: false,
+    showEquity: true,        // 胜率提示默认打开
     lastShowdownKey: null,
     runPromptFor: null,
     lastRaiseSnap: null,
@@ -3400,7 +3400,7 @@ body.staged .dev-btn { bottom: 62px; }
     raiseKey: '',
     achvTimer: null,
     achvQueue: [],
-    talentOn: false,
+    talentOn: true,          // 被动技能默认打开
     talentToastTimer: null,
     lastPull: [],
     pulling: false,
@@ -6343,6 +6343,10 @@ body.staged .dev-btn { bottom: 62px; }
         if (x.name && SAVE_NAMES.indexOf(x.name) >= 0 && !known[x.name]) known[x.name] = true;
       });
       let changed = false;
+      // 老存档没记过「被动」开关的，按默认打开处理
+      list.forEach(function (x) {
+        if (x.talent === undefined || x.talent === null) { x.talent = 1; changed = true; }
+      });
       const legacy = list.filter(function (x) { return SAVE_NAMES.indexOf(x.name) < 0; })
         .sort(function (a, b) { return (a.created || a.updated || 0) - (b.created || b.updated || 0); });
       legacy.forEach(function (x) {
@@ -6492,7 +6496,7 @@ body.staged .dev-btn { bottom: 62px; }
       return;
     }
     state.slotId = null;
-    state.talentOn = false;
+    state.talentOn = true;
     resetGame();
     autoSave();
     enterGame();
