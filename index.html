@@ -394,6 +394,31 @@ main {
 }
 .pos-tag.dealer { color: var(--gold); border-color: rgba(236,199,119,.5); }
 
+/* ---------- 庄家圆盘：钉在庄家座位远离桌心的一侧，一眼能看出谁是庄 ---------- */
+.dealer-dot {
+  position: absolute; z-index: 8;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 13.5px; font-weight: 800; letter-spacing: .5px;
+  color: #40290a; font-family: Georgia, 'Times New Roman', serif;
+  background: radial-gradient(circle at 34% 26%, #fff9dc 0 10%, #f6d277 34%, #dda93f 66%, #8a5f1d 100%);
+  border: 2px solid #fff5cd;
+  box-shadow: 0 0 0 1.5px rgba(28, 17, 4, .72), 0 3px 10px rgba(0, 0, 0, .55),
+              0 0 14px rgba(236, 199, 119, .5), inset 0 -2px 4px rgba(0, 0, 0, .28);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .5);
+  pointer-events: none;
+}
+.dealer-dot::after {
+  content: ''; position: absolute; inset: 3px; border-radius: 50%;
+  border: 1px dashed rgba(90, 58, 10, .4);
+}
+@keyframes dealerPop {
+  from { opacity: 0; transform: scale(.45); }
+  to { opacity: 1; transform: scale(1); }
+}
+/* 圆盘挂头像左侧、垂直居中：不压名字、筹码、动作标签和手牌，换屏幕宽度/头像大小都不用单独调 */
+.avatar-wrap .dealer-dot { left: -30px; top: 50%; margin-top: -14px; }
+
 .cards { display: flex; gap: 3px; margin-top: 1px; }
 .seat .card { width: 38px; height: 52px; --rk: 15px; --pip: 21px; }
 .seat.human .card { width: 52px; height: 72px; --rk: 22px; --pip: 31px; }
@@ -3627,6 +3652,8 @@ body.staged .dev-btn { bottom: 62px; }
         '<div class="avatar-row"><div class="avatar-wrap"><div class="avatar">' + s.name.slice(0, 1) + '</div>' +
         bubble +
         (allin ? '<div class="sparks"><i></i><i></i><i></i><i></i><i></i><i></i></div>' : '') +
+        // 庄家圆盘：每手换庄时跟着庄家头像走
+        (h && h.button === i ? '<div class="dealer-dot" title="庄家">D</div>' : '') +
         '</div>' + idBlock + '</div>' +
         (s.isHuman ? '<div class="name-row">' + posTag + '<span class="name">' + s.name + '</span></div>' +
           '<div class="chips">' + s.chips.toLocaleString('en-US') + '</div>' : '') +
@@ -3779,7 +3806,7 @@ body.staged .dev-btn { bottom: 62px; }
   }
 
   function positionTag(h, seatIdx, t) {
-    if (h.button === seatIdx) return '<span class="pos-tag dealer">BTN</span>';
+    // 庄位改用座位旁的「庄家圆盘」标识（见 renderSeats 里的 .dealer-dot），这里不再出 BTN 小字
     if (h.sbSeat === seatIdx) return '<span class="pos-tag">SB</span>';
     if (h.bbSeat === seatIdx) return '<span class="pos-tag">BB</span>';
     return '';
@@ -4389,6 +4416,13 @@ body.staged .dev-btn { bottom: 62px; }
   // 重大决定（大额加注 / 全下）：1.0–1.5 秒，加注越大、越接近全下就越靠上限
   // 普通加注 / 跟注：0.5–1.0 秒；跟注额超过底池六成时靠上限
   function aiThinkDelay(h, seatIdx, act) {
+    const base = aiThinkDelayBase(h, seatIdx, act);
+    // 河牌街（最后一张公共牌）只剩一轮下注，AI 不用再慢慢磨：整条街压到 55%，下限 0.3 秒
+    // —— 之前河牌街若有好几个 AI 依次开口，会拖 3–9 秒，看起来像「发完河牌半天不结束」
+    const river = !!(h && h.board && h.board.length >= 5);
+    return river ? Math.max(320, base * 0.55) : base;
+  }
+  function aiThinkDelayBase(h, seatIdx, act) {
     let L = null;
     try { L = h.legalActions(seatIdx); } catch (e) { L = null; }
     const pot = Math.max(1, (L && L.pot) || 1);
@@ -4534,8 +4568,8 @@ body.staged .dev-btn { bottom: 62px; }
     const handRef = h;
     saveQuiet();
     clearTimeout(state.autoTimer);
-    // 有摊牌时留 5 秒看牌；全员弃牌、没有秀牌环节时只停 2 秒就进下一局
-    const waitMs = (r.showdown && r.showdown.length) ? 5000 : 2000;
+    // 有摊牌时留 2.4 秒看牌（原来 5 秒，河牌一打完要干等很久）；全员弃牌、没有秀牌环节时只停 1.5 秒
+    const waitMs = (r.showdown && r.showdown.length) ? 2400 : 1500;
     state.autoTimer = setTimeout(function () {
       if (state.table.hand === handRef && state.table.hand.ended) startHand();
     }, waitMs);
